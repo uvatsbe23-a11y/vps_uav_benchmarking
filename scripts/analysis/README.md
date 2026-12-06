@@ -1,7 +1,8 @@
 # Flight analysis: OpenVINS vs flight-controller telemetry
 
-Scripts used for the 10 Oct 2026 flight tests. Results and the full write-up:
-[`docs/flight_tests/2026-10-10/`](../../docs/flight_tests/2026-10-10/).
+Scripts used for all flight tests (first written for 10 Oct 2026; write-ups in
+[`docs/flight_tests/`](../../docs/flight_tests/)). To re-run a flight with different OpenVINS settings,
+see [`scripts/replay/`](../replay/).
 
 ## Pipeline
 
@@ -20,8 +21,19 @@ All scripts read and write files in the **current folder**, named `tN_*` per fli
 | 9 | `compass_simulation.py tN` | → `tN_compass.npz`: OpenVINS track rebuilt with the FC heading applied to every step (prediction for a connected compass) |
 | 10 | `make_flight_video.py worst\|best` | side-by-side handover videos (camera with used corners + GPS vs OpenVINS map); edit `CFG` for other flights |
 
-**Several flights in one `.bin`** (ArduPilot logs only while armed): extract once with `extract_bin.py`,
-then split the arrays by the arming/disarming times into one `tN_log.npz` per flight before step 3.
+**Several flights in one `.bin`** (ArduPilot logs only while armed): extract once, then split by arming:
+`extract_bin.py log.bin all_log.npz` and `split_bin_by_arming.py all_log.npz [first_N]` → `tN_log.npz`
+per armed period (1 s before arming to 2 s after disarming). To grade only part of a flight (e.g. stop
+before a GPS glitch), cut that file's arrays at the chosen time.
+
+## Grading a new flight (quick recipe)
+
+1. `extract_bag.py <bag> tN_bag.npz` and `extract_bin.py <log.bin> tN_log.npz` (or split, above).
+2. `analyze_flight.py tN` → `tN_metrics.txt`, `tN_report.png`.
+3. Check GPS quality first (`GPA` HAcc in the log, "GPS Glitch" messages): compare only the good part.
+4. Two-way error = landing error ÷ round-trip distance; one-way = error at the far point ÷ distance
+   out. `scripts/replay/metrics.py` prints both from a `tN_series.npz`.
+5. `compass_offset_check.py` and `compass_simulation.py tN` separate compass heading error from drift.
 
 `clock_offset_s` is only for bags recorded while the Jetson clock was wrong (e.g. 1970):
 real time = bag time + offset.
